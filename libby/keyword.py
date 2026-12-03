@@ -245,14 +245,50 @@ class FloatKeyword(Keyword):
 
 
 class StringKeyword(Keyword):
-    """Keyword whose value is a Python ``str``."""
+    """Keyword whose value is a Python ``str``.
+
+    With ``choices``, a modify must be one of them; ``describe()`` lists them
+    under ``choices``.
+    """
 
     type_name = "string"
+
+    def __init__(
+        self,
+        name: str,
+        *,
+        getter: Optional[Getter] = None,
+        setter: Optional[Setter] = None,
+        choices: Optional[Iterable[str]] = None,
+        units: Optional[str] = None,
+        description: str = "",
+        nullable: bool = False,
+        validator: Optional[Validator] = None,
+        timeout_s: Optional[float] = None,
+    ) -> None:
+        super().__init__(
+            name,
+            getter=getter, setter=setter, units=units, description=description,
+            nullable=nullable, validator=validator, timeout_s=timeout_s,
+        )
+        self.choices: Optional[tuple[str, ...]] = None
+        if choices is not None:
+            self.choices = tuple(choices)
+            if not self.choices or not all(isinstance(c, str) for c in self.choices):
+                raise ValueError(f"keyword '{name}': choices must be a non-empty list of strings")
 
     def _type_check(self, v: Any) -> str:
         if not isinstance(v, str):
             raise TypeError("value must be a string")
+        if self.choices is not None and v not in self.choices:
+            raise ValueError(f"unknown value '{v}'; expected one of {_quoted(self.choices)}")
         return v
+
+    def describe(self) -> dict:
+        out = super().describe()
+        if self.choices is not None:
+            out["choices"] = list(self.choices)
+        return out
 
 
 class DictKeyword(Keyword):

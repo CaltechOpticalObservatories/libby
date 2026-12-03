@@ -37,6 +37,21 @@ You can also build keywords directly via `BoolKeyword(...)` /
 `FloatKeyword(...)` etc. and pass a list to `register_keywords`. The registry
 is a convenience layer over the same type classes.
 
+## String choices
+
+Give a `StringKeyword` a `choices` list to accept only those values. A modify
+outside the list is rejected before the setter runs, and `keys.describe` (and
+`libby describe`) lists them under `choices`:
+
+```python
+libby.keyword_registry.string(
+    "positionnamed",
+    getter=stage.current_name,
+    setter=stage.goto_name,
+    choices=["in", "out"],
+)
+```
+
 ## Dict keywords
 
 A `DictKeyword` carries a JSON object (a `dict` with string keys), for a
