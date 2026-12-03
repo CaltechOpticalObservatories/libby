@@ -93,6 +93,7 @@ class KeywordRegistry:
         *,
         getter: Optional[Callable[[], Any]] = None,
         setter: Optional[Callable[[Any], None]] = None,
+        choices: Optional[Iterable[str]] = None,
         description: str = "",
         nullable: bool = False,
         validator: Optional[Callable[[Any], Optional[str]]] = None,
@@ -100,7 +101,7 @@ class KeywordRegistry:
     ) -> StringKeyword:
         return self._add(StringKeyword(
             name,
-            getter=getter, setter=setter,
+            getter=getter, setter=setter, choices=choices,
             description=description, nullable=nullable, validator=validator,
             timeout_s=timeout_s,
         ))

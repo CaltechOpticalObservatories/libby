@@ -269,6 +269,7 @@ def _emit_describe(qualified: str, resp: Dict[str, Any], *, as_json: bool) -> in
         ("writeonly",   resp.get("writeonly")),
         ("nullable",    resp.get("nullable")),
         ("units",       resp.get("units")),
+        ("choices",     ", ".join(resp["choices"]) if resp.get("choices") else None),
         ("timeout_s",   resp.get("timeout_s")),
         ("description", resp.get("description")),
     ]
