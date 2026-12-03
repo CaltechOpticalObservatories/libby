@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from numbers import Real
-from typing import Any
+from typing import Any, Optional
 
 from .keyword import StringKeyword
 from .keyword_registry import KeywordRegistry
@@ -112,4 +112,60 @@ class NamedPositions:
         )
 
 
-__all__ = ["Axis", "CUSTOM", "NamedPositions"]
+@dataclass(frozen=True)
+class Stage:
+    """One configured stage: its config entry, keyword suffix and axis."""
+
+    spec: Mapping[str, Any]
+    suffix: str
+    axis: Axis
+
+
+def _tolerance(stage: Stage) -> float:
+    value = stage.spec.get("position_tolerance")
+    if value is None:
+        raise ValueError(f"stage '{stage.axis.name}': position_tolerance is required "
+                         "for a stage in a named position")
+    return float(value)
+
+
+def _with_str_keys(positions: Mapping[Any, Any]) -> dict[str, Any]:
+    return {str(name): ({str(k): v for k, v in targets.items()}
+                        if isinstance(targets, Mapping) else targets)
+            for name, targets in positions.items()}
+
+
+def register_named_positions(registry: KeywordRegistry,
+                             top_level: Optional[Mapping[Any, Any]],
+                             stages: Sequence[Stage], *, description: str = "",
+                             timeout_s: Optional[float] = None) -> list[NamedPositions]:
+    """Register named positions from a daemon config.
+
+    ``top_level`` names map stage names to targets and register
+    ``positionnamed``; a stage spec's own ``named_positions`` map names to one
+    target and register ``positionnamed{suffix}``. A config uses one placement
+    or the other, and every stage a name moves needs ``position_tolerance``.
+    """
+    per_stage = [stage for stage in stages if stage.spec.get("named_positions")]
+    if top_level and per_stage:
+        raise ValueError("named_positions must be either top-level or per stage, not both")
+
+    if top_level:
+        positions = _with_str_keys(top_level)
+        used = {axis for targets in positions.values() if isinstance(targets, Mapping)
+                for axis in targets} or {stage.axis.name for stage in stages}
+        axes = [replace(stage.axis, tolerance=_tolerance(stage))
+                if stage.axis.name in used else stage.axis for stage in stages]
+        groups = [NamedPositions("positionnamed", positions, axes)]
+    else:
+        groups = [NamedPositions(f"positionnamed{stage.suffix}",
+                                 _with_str_keys(stage.spec["named_positions"]),
+                                 [replace(stage.axis, tolerance=_tolerance(stage))])
+                  for stage in per_stage]
+
+    for group in groups:
+        group.register(registry, description=description, timeout_s=timeout_s)
+    return groups
+
+
+__all__ = ["Axis", "CUSTOM", "NamedPositions", "Stage", "register_named_positions"]

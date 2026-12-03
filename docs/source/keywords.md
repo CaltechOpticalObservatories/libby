@@ -78,6 +78,13 @@ NamedPositions("positionnamed", positions, axes).register(libby.keyword_registry
   tolerance, else `custom`.
 - With a single axis a name may map to a bare target (`{"empty": 1}`).
 
+Daemons with a `stages` list call `register_named_positions(registry,
+config.get("named_positions"), stages)`, one `Stage(spec, suffix, axis)` per
+stage. Top-level `named_positions` (keyed by stage name) register
+`positionnamed`; `named_positions` inside a stage entry register
+`positionnamed{suffix}` for that stage. A config uses one placement or the
+other, and each stage a name moves needs `position_tolerance` in its entry.
+
 ## Dict keywords
 
 A `DictKeyword` carries a JSON object (a `dict` with string keys), for a

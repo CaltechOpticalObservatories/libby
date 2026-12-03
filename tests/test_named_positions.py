@@ -5,7 +5,7 @@ import unittest
 from typing import Any, Optional
 
 from libby import KeywordRegistry
-from libby.named_positions import CUSTOM, Axis, NamedPositions
+from libby.named_positions import CUSTOM, Axis, NamedPositions, Stage, register_named_positions
 
 POSITIONS = {
     "yj_onaxis": {"h": 2.643, "v": 22.603},
@@ -132,6 +132,60 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(keyword.handle({"value": "yj_onaxis"}), {"ok": True, "value": "yj_onaxis"})
         self.assertEqual(keyword.handle({}), {"ok": True, "value": "yj_onaxis"})
         self.assertFalse(keyword.handle({"value": "nowhere"})["ok"])
+
+
+def _stage(fake: FakeAxis, suffix: str = "", **spec) -> Stage:
+    return Stage(spec, suffix, fake.axis(tolerance=0.0))
+
+
+class RegisterFromConfigTests(unittest.TestCase):
+    """Keywords built from top-level and per-stage config."""
+
+    def test_top_level_registers_one_keyword_with_stage_tolerance(self):
+        h, v = FakeAxis("h", 2.5), FakeAxis("v", 2.63)
+        registry = KeywordRegistry()
+        groups = register_named_positions(
+            registry, POSITIONS,
+            [_stage(h, position_tolerance=0.02), _stage(v, position_tolerance=0.0)])
+        self.assertEqual([k.name for k in registry.drain()], ["positionnamed"])
+        self.assertEqual(groups[0].current(), "hk_onaxis")
+
+    def test_per_stage_registers_suffixed_keywords(self):
+        red, blue = FakeAxis("red", 1.0), FakeAxis("blue")
+        registry = KeywordRegistry()
+        register_named_positions(registry, None, [
+            _stage(red, "r", named_positions={"in": 1.0}, position_tolerance=0.01),
+            _stage(blue, "b", named_positions={"in": 2.0}, position_tolerance=0.01),
+        ])
+        keywords = {k.name: k for k in registry.drain()}
+        self.assertEqual(set(keywords), {"positionnamedr", "positionnamedb"})
+        self.assertEqual(keywords["positionnamedr"].handle({})["value"], "in")
+
+    def test_stage_without_names_needs_no_tolerance(self):
+        h, v = FakeAxis("h"), FakeAxis("v")
+        register_named_positions(KeywordRegistry(), {"home": {"h": 0.0}},
+                                 [_stage(h, position_tolerance=0.01), _stage(v)])
+
+    def test_missing_tolerance_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "position_tolerance"):
+            register_named_positions(KeywordRegistry(), {"home": {"h": 0.0}},
+                                     [_stage(FakeAxis("h"))])
+
+    def test_both_placements_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "not both"):
+            register_named_positions(KeywordRegistry(), {"home": {"h": 0.0}}, [
+                _stage(FakeAxis("h"), named_positions={"in": 1.0}, position_tolerance=0.01)])
+
+    def test_nothing_configured_registers_nothing(self):
+        registry = KeywordRegistry()
+        self.assertEqual(register_named_positions(registry, None, [_stage(FakeAxis("h"))]), [])
+        self.assertEqual(registry.drain(), [])
+
+    def test_integer_yaml_keys_are_stage_names(self):
+        one = FakeAxis("1", 0.0)
+        groups = register_named_positions(KeywordRegistry(), {"zero": {1: 0.0}},
+                                          [_stage(one, position_tolerance=0.01)])
+        self.assertEqual(groups[0].current(), "zero")
 
 
 if __name__ == "__main__":
