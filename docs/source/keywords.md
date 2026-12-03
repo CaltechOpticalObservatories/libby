@@ -52,6 +52,39 @@ libby.keyword_registry.string(
 )
 ```
 
+## Named positions
+
+`libby.named_positions.NamedPositions` maps names to per-axis targets and
+registers them as one read-write string keyword with the names as `choices`.
+Each `Axis` supplies a position getter, a move that returns once accepted, and
+optionally a `check`, `halt`, `moving` and `tolerance` (0 for exact, discrete
+targets):
+
+```python
+from libby.named_positions import Axis, NamedPositions
+
+axes = [Axis("h", position=h.position, move=h.move, check=h.check_limits,
+             halt=h.halt, moving=h.is_moving, tolerance=0.005),
+        Axis("v", position=v.position, move=v.move, check=v.check_limits,
+             halt=v.halt, moving=v.is_moving, tolerance=0.005)]
+positions = {"yj_onaxis": {"h": 2.643, "v": 22.603}, "h_home": {"h": 0.0}}
+NamedPositions("positionnamed", positions, axes).register(libby.keyword_registry)
+```
+
+- A name may list any subset of the axes; a write moves only those.
+- A write runs every listed axis's `check` before moving any; if a move is
+  still rejected, the axes already commanded are halted and the write fails.
+- A read returns the first name, in order, whose listed axes are settled within
+  tolerance, else `custom`.
+- With a single axis a name may map to a bare target (`{"empty": 1}`).
+
+Daemons with a `stages` list call `register_named_positions(registry,
+config.get("named_positions"), stages)`, one `Stage(spec, suffix, axis)` per
+stage. Top-level `named_positions` (keyed by stage name) register
+`positionnamed`; `named_positions` inside a stage entry register
+`positionnamed{suffix}` for that stage. A config uses one placement or the
+other, and each stage a name moves needs `position_tolerance` in its entry.
+
 ## Dict keywords
 
 A `DictKeyword` carries a JSON object (a `dict` with string keys), for a
