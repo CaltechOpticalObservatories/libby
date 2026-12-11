@@ -1,0 +1,65 @@
+name: TLA+
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tla/**"
+      - "libby/*_transport.py"
+      - "libby/libby.py"
+      - "libby/daemon.py"
+      - ".github/workflows/tla.yml"
+  pull_request:
+    paths:
+      - "tla/**"
+      - "libby/*_transport.py"
+      - "libby/libby.py"
+      - "libby/daemon.py"
+      - ".github/workflows/tla.yml"
+  # bamboo is pinned at main, so its changes reach libby without a libby commit
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  TLA2TOOLS_VERSION: v1.7.4
+  TLA2TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
+jobs:
+  tlc:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - model: Safety
+          - model: Reliable
+          # Known bugs: these pass only while TLC still finds the violation
+          - model: NestedCall
+            violates: NoTimeout
+          - model: SlowHandler
+            violates: NoLostAnswer
+          - model: BusyRx
+            violates: NoLostAnswer
+    name: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Fetch tla2tools.jar
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA2TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA2TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+
+      - name: Model check
+        env:
+          TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
+        run: tla/tlc.sh ${{ matrix.model }}.cfg ${{ matrix.violates }}

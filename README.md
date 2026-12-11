@@ -71,3 +71,6 @@ against it, once per transport. The ZMQ cases need no external service and
 always run; the RabbitMQ cases skip themselves if no broker is reachable at
 `amqp://localhost`; the Cyclone DDS cases skip themselves unless the
 `cyclonedds` extra is installed.
+
+`tla/` holds TLA+ specs of the request/reply protocol, model checked by TLC
+in CI; see [tla/README.md](tla/README.md).
