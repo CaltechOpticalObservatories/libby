@@ -35,15 +35,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - model: Safety
-          - model: Reliable
+          - model: Protocol_Safety
+          - model: Protocol_Reliable
+          - model: RabbitMQ_Unique
+          - model: Zmq_Unique
+          - model: CycloneDds_Unique
           # Known bugs: these pass only while TLC still finds the violation
-          - model: NestedCall
+          - model: Protocol_NestedCall
             violates: NoTimeout
-          - model: SlowHandler
+          - model: Protocol_SlowHandler
             violates: NoLostAnswer
-          - model: BusyRx
+          - model: Protocol_BusyRx
             violates: NoLostAnswer
+          - model: RabbitMQ_DupId
+            violates: ReplyReachesRequester
+          - model: Zmq_DupId
+            violates: ReplyReachesRequester
+          - model: CycloneDds_DupId
+            violates: AtMostOneReceiver
     name: ${{ matrix.model }}
     steps:
       - uses: actions/checkout@v4

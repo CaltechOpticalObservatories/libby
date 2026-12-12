@@ -1,7 +1,7 @@
 ------------------------------ MODULE Channel ------------------------------
 (* The weakest delivery contract of libby's transports: messages may be   *)
 (* reordered, lost (if LossAllowed) and duplicated (up to MaxDup times).   *)
-EXTENDS Naturals, Bags
+EXTENDS Naturals, FiniteSets, Bags
 
 CONSTANTS LossAllowed, MaxDup
 
@@ -33,4 +33,13 @@ Duplicate ==
     /\ dups' = dups + 1
 
 Fault == Lose \/ Duplicate
+
+\* The contract a transport refines: copies leave freely (delivered or lost),
+\* and each copy beyond one per newly sent message counts against MaxDup
+NewDups == BagCardinality(net' (-) net)
+           - Cardinality({m \in BagToSet(net' (-) net) : ~BagIn(m, net)})
+
+Contract == dups' = dups + NewDups /\ dups' <= MaxDup
+
+Spec == Init /\ [][Contract]_<<net, dups>>
 =============================================================================
