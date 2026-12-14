@@ -1,4 +1,4 @@
------------------------------- MODULE MCLibby ------------------------------
+------------------------------ MODULE MCProtocol ------------------------------
 (* Bounded scenarios for TLC; each .cfg picks one *)
 EXTENDS Protocol, TLC
 
