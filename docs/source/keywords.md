@@ -203,5 +203,10 @@ nullable string holding the most recent `self.logger.error(...)` message, so
 a failure that only got logged locally is still visible to a remote
 `libby show <peer>.lasterror`. Write `null` to clear it.
 
+A keyword's getter, setter or action that raises is logged the same way, as
+`<keyword>: <error>`, so its failure reaches `lasterror` as well as the caller.
+A rejected value is the caller's error only: a wrong type, a validator message,
+or a `TypeError` or `ValueError` from the setter.
+
 See {mod}`libby.keyword` and {mod}`libby.keyword_registry` in the
 {doc}`API reference </api/index>` for the full type and method signatures.

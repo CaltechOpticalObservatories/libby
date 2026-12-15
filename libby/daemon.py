@@ -334,6 +334,7 @@ class LibbyDaemon:
         if self.libby is None:
             self._pending_keywords.append(keyword)
             return
+        self._log_failures_of([keyword])
         self.libby.register_keyword(keyword)
 
     def register_keywords(self, keywords: Iterable[Keyword]) -> None:
@@ -343,7 +344,13 @@ class LibbyDaemon:
         if self.libby is None:
             self._pending_keywords.extend(copied)
             return
+        self._log_failures_of(copied)
         self.libby.register_keywords(copied)
+
+    def _log_failures_of(self, keywords: Iterable[Keyword]) -> None:
+        """Log a keyword's failing handler, so it reaches lasterror and not only its caller."""
+        for keyword in keywords:
+            keyword.logger = self.logger
 
     @property
     def keyword_registry(self):
@@ -575,6 +582,7 @@ class LibbyDaemon:
         keywords = self._pending_keywords
         self._pending_keywords = []
         keywords.extend(self.libby.keyword_registry.drain())
+        self._log_failures_of(keywords)
 
         if keywords:
             self.libby.register_keywords(keywords)
