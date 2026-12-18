@@ -30,6 +30,7 @@ client
 cli
 daemon
 transports
+verification
 keygrabber
 keyheader
 telemetry
@@ -42,6 +43,7 @@ api/index
 - New to the package? Start with {doc}`installation`.
 - Building a peer that serves keywords? Read {doc}`keywords` then {doc}`daemon`.
 - Picking between RabbitMQ and Cyclone DDS? Read {doc}`transports`.
+- Wondering what the TLA+ specs prove, and which pitfalls they found? Read {doc}`verification`.
 - Writing a script or tool that talks to peers? Read {doc}`client`.
 - Poking at peers interactively? Read {doc}`cli`.
 - Recording keywords for Grafana? Read {doc}`keygrabber`.
