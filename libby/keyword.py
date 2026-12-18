@@ -1,6 +1,7 @@
 """Keyword classes for Libby."""
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Union
@@ -113,6 +114,8 @@ class Keyword:
     """Named value exposed as a libby service."""
 
     type_name: str = "any"
+    # Where a failing getter, setter or action is logged; LibbyDaemon sets its own
+    logger: Optional[logging.Logger] = None
 
     def __init__(
         self,
@@ -178,13 +181,19 @@ class Keyword:
             return self._modify(payload["value"])
         return self._show()
 
+    def _failed(self, error: Exception, log: bool = True) -> dict:
+        """Reply with a handler's failure, logging it when asked and a logger is set."""
+        if log and self.logger is not None:
+            self.logger.error("%s: %s", self.name, error)
+        return {"ok": False, "error": str(error)}
+
     def _show(self) -> dict:
         if self.writeonly:
             return {"ok": False, "error": "keyword is write-only"}
         try:
             value = self._getter()  # type: ignore[misc]
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            return self._failed(e)
         return self._response(value)
 
     def _modify(self, raw: Any) -> dict:
@@ -206,7 +215,8 @@ class Keyword:
         try:
             self._setter(value)  # type: ignore[misc]
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            # A setter rejects a bad value with these, which is the caller's error
+            return self._failed(e, log=not isinstance(e, (TypeError, ValueError)))
         return self._response(value)
 
 
@@ -398,7 +408,7 @@ class TriggerKeyword(Keyword):
         try:
             self._action()
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            return self._failed(e)
         return {"ok": True, "value": True}
 
 

@@ -52,6 +52,10 @@ def _free_endpoint() -> str:
         return f"tcp://127.0.0.1:{probe.getsockname()[1]}"
 
 
+def _unreachable(_value: float) -> None:
+    raise RuntimeError("controller unreachable")
+
+
 class _FixtureDaemon(LibbyDaemon):
     """Daemon exposing the keywords the client cases exercise."""
 
@@ -70,6 +74,7 @@ class _FixtureDaemon(LibbyDaemon):
         # Setter-only, like a gauge's unit selector: listed, but showing it
         # yields an error rather than a value
         self.keyword_registry.int("mode", setter=lambda v: state.update(mode=v))
+        self.keyword_registry.float("speed", getter=lambda: 0.0, setter=_unreachable)
 
 
 class _LifecycleDaemon(LibbyDaemon):
@@ -198,6 +203,23 @@ class _Bases:  # pylint: disable=too-few-public-methods
             """Reject a write to a getter-only keyword."""
             with self.assertRaises(KeywordError):
                 self.client.set(self._name("isreferenced"), False, timeout_s=RPC_TIMEOUT_S)
+
+        def test_a_failing_handler_reaches_lasterror(self):
+            """Record a hardware failure for anyone reading lasterror, not only the caller."""
+            self.client.set(self._name("lasterror"), None, timeout_s=RPC_TIMEOUT_S)
+            with self.assertRaises(KeywordError):
+                self.client.set(self._name("speed"), 1.0, timeout_s=RPC_TIMEOUT_S)
+            self.assertEqual(self.client.get(self._name("lasterror"), timeout_s=RPC_TIMEOUT_S),
+                             "speed: controller unreachable")
+
+        def test_a_rejected_value_leaves_lasterror_alone(self):
+            """Keep a caller's bad value out of lasterror."""
+            self.client.set(self._name("lasterror"), None, timeout_s=RPC_TIMEOUT_S)
+            with self.assertRaises(KeywordError):
+                self.client.set(self._name("positionvalue"), "far", timeout_s=RPC_TIMEOUT_S)
+            with self.assertRaises(KeywordError):
+                self.client.set(self._name("lasterror"), "not null", timeout_s=RPC_TIMEOUT_S)
+            self.assertIsNone(self.client.get(self._name("lasterror"), timeout_s=RPC_TIMEOUT_S))
 
         def test_uptime_is_a_small_positive_integer(self):
             """Serve the uptime keyword LibbyDaemon registers for every peer."""
