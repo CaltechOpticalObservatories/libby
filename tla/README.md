@@ -22,6 +22,28 @@ Each `<Spec>_<Model>.cfg` model checks one bounded scenario from
 | `Zmq_DupId` | Reproduces: replies to the second process with a wire id go to the address book's endpoint for that id, the first process |
 | `CycloneDds_DupId` | Reproduces: both processes with a wire id read its partition, so both handle each request and receive each reply |
 
+## Trace validation
+
+`ProtocolTrace.tla` checks that a real run is a behaviour of `Protocol`.
+`tests/test_protocol_trace.py` records one on each transport through
+bamboo's `Protocol.observer`, and `trace2tla.py` turns the NDJSON into
+`MCProtocolTrace.tla`:
+
+```bash
+LIBBY_TRACE_DIR=/tmp python -m unittest tests.test_protocol_trace
+python tla/trace2tla.py /tmp/zmq.ndjson > tla/MCProtocolTrace.tla
+TLA2TOOLS=/path/to/tla2tools.jar tla/tlc.sh ProtocolTrace_Replay.cfg TraceIncomplete
+```
+
+The RabbitMQ case needs a broker at `amqp://localhost` and the Cyclone DDS
+case the `cyclonedds` extra; each skips without them.
+
+TLC finding `TraceIncomplete` violated means some behaviour accepts the whole
+trace. CI also replays the trace with one result flipped (`--tamper`) and
+expects no behaviour to accept it.
+
+## Running TLC
+
 Run one with Java 11 or newer and [tla2tools.jar](https://github.com/tlaplus/tlaplus/releases):
 
 ```bash

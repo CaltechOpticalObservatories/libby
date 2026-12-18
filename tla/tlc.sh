@@ -4,8 +4,10 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 cfg=$1 expected=${2:-}
+meta=$(mktemp -d "${TMPDIR:-/tmp}/tlc-${cfg%.cfg}.XXXXXX")
+trap 'rm -rf "$meta"' EXIT
 out=$(java -XX:+UseParallelGC -cp "${TLA2TOOLS:?set TLA2TOOLS to tla2tools.jar}" tlc2.TLC \
-    -config "$cfg" -workers auto -cleanup -metadir "${TMPDIR:-/tmp}/tlc-${cfg%.cfg}" "MC${cfg%%_*}.tla" 2>&1)
+    -config "$cfg" -workers auto -cleanup -metadir "$meta" "MC${cfg%%_*}.tla" 2>&1)
 status=$?
 echo "$out"
 if [[ -z $expected ]]; then

@@ -8,6 +8,7 @@ on:
       - "libby/*_transport.py"
       - "libby/libby.py"
       - "libby/daemon.py"
+      - "tests/test_protocol_trace.py"
       - ".github/workflows/tla.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "libby/*_transport.py"
       - "libby/libby.py"
       - "libby/daemon.py"
+      - "tests/test_protocol_trace.py"
       - ".github/workflows/tla.yml"
   # bamboo is pinned at main, so its changes reach libby without a libby commit
   schedule:
@@ -72,3 +74,69 @@ jobs:
         env:
           TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
         run: tla/tlc.sh ${{ matrix.model }}.cfg ${{ matrix.violates }}
+
+  # Record a real run of the protocol on each transport and check Protocol.tla allows it
+  trace:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - transport: zmq
+            tests: ZmqTraceTests
+          - transport: rabbitmq
+            tests: RabbitMQTraceTests
+          - transport: cyclonedds
+            tests: CycloneDdsTraceTests
+    name: ProtocolTrace_${{ matrix.transport }}
+    services:
+      rabbitmq:
+        image: rabbitmq:3.13
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s --health-timeout 10s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Fetch tla2tools.jar
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA2TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA2TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+
+      - name: Install libby
+        run: pip install ".[cyclonedds]"
+
+      # A skipped test writes no trace, so the replay below fails
+      - name: Record a trace
+        env:
+          LIBBY_TRACE_DIR: ${{ runner.temp }}
+        run: python -m unittest tests.test_protocol_trace.${{ matrix.tests }}
+
+      - name: Replay the trace
+        env:
+          TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
+        run: |
+          python tla/trace2tla.py "$RUNNER_TEMP/${{ matrix.transport }}.ndjson" > tla/MCProtocolTrace.tla
+          tla/tlc.sh ProtocolTrace_Replay.cfg TraceIncomplete
+
+      # Guards against a spec that accepts any trace
+      - name: Reject a tampered trace
+        env:
+          TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
+        run: |
+          python tla/trace2tla.py "$RUNNER_TEMP/${{ matrix.transport }}.ndjson" --tamper > tla/MCProtocolTrace.tla
+          tla/tlc.sh ProtocolTrace_Replay.cfg
